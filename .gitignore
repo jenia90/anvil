@@ -2,3 +2,4 @@ node_modules/
 data/
 anvil.yml
 .superpowers/
+.env
