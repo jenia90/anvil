@@ -134,7 +134,7 @@ export function startServer(deps: ServerDeps): { port: number; hostname: string;
     ]),
   );
   const server = Bun.serve({
-    hostname: "127.0.0.1",
+    hostname: deps.config.listen,
     port: deps.port,
     idleTimeout: 0,
     maxRequestBodySize: TEST_UPLOAD_CAP + 1024 * 1024, // room for anvil test uploads (Bun's default is 128 MiB)

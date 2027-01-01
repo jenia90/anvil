@@ -1,0 +1,8 @@
+# Only what the Dockerfile copies.
+*
+!package.json
+!bun.lock
+!tsconfig.json
+!docker/entrypoint.sh
+!src
+!web

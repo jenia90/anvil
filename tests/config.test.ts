@@ -47,6 +47,27 @@ describe("loadConfig", () => {
     },
   );
 
+  const loadWith = (yaml: string, env: Record<string, string | undefined>) =>
+    loadConfig(writeConfig(yaml), undefined, undefined, env);
+
+  test("listens on 127.0.0.1 unless ANVIL_LISTEN opens it", async () => {
+    expect((await loadWith(base, {})).listen).toBe("127.0.0.1");
+    expect((await loadWith(base, { ANVIL_LISTEN: "" })).listen).toBe("127.0.0.1");
+    expect((await loadWith(base, { ANVIL_LISTEN: "0.0.0.0" })).listen).toBe("0.0.0.0");
+  });
+
+  // The push hook calls the app on 127.0.0.1, so an address that leaves it out would lose every push's tests.
+  test.each(["192.168.1.5", "localhost", "::"])("rejects ANVIL_LISTEN=%p", async (listen) => {
+    await expect(loadWith(base, { ANVIL_LISTEN: listen })).rejects.toThrow(/ANVIL_LISTEN/);
+  });
+
+  test("ANVIL_URL overrides url, unless it is empty", async () => {
+    const yaml = `url: https://from-file\n${base}`;
+    expect((await loadWith(yaml, { ANVIL_URL: "http://homelab:8080/" })).url).toBe("http://homelab:8080");
+    expect((await loadWith(yaml, { ANVIL_URL: "" })).url).toBe("https://from-file");
+    await expect(loadWith(yaml, { ANVIL_URL: "homelab:4300" })).rejects.toThrow(/url/);
+  });
+
   test("defaults port to 4300 and dataDir to ./data beside the config", async () => {
     const cfg = await loadConfig(join(fixtureDir, "config.yml"));
     expect(cfg.port).toBe(4300);

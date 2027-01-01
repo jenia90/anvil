@@ -1,0 +1,28 @@
+# anvil in a homelab. Settings go in .env beside this file; see "Run it in Docker" in README.md.
+services:
+  anvil:
+    build: .
+    image: anvil
+    restart: unless-stopped
+    init: true # reaps processes that solutions leave behind
+    user: "${ANVIL_UID:-1000}:${ANVIL_GID:-1000}" # the owner of ./data
+    ports:
+      - "${ANVIL_PORT:-4300}:4300"
+    environment:
+      ANVIL_URL: ${ANVIL_URL:?set ANVIL_URL in .env to the address you will open, e.g. http://homelab:4300}
+    volumes:
+      - ./data:/data # config, repos, history and courses: back this up
+      - home:/home/anvil # cargo, Go and uv caches
+    # Pushed code runs in here, so it gets no more than it needs.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: ${ANVIL_MEMORY:-4g}
+    pids_limit: 2048
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:4300/api/repos"]
+      interval: 30s
+      timeout: 5s
+      start_period: 2m # courses missing from ./data are downloaded first
+
+volumes:
+  home:

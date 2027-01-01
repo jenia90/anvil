@@ -33,6 +33,9 @@ port = server.port;
 
 console.log(`anvil is running at http://127.0.0.1:${port}/${config.url ? ` and ${config.url}/` : ""}`);
 console.log(`Start a course at ${appUrl(config, port)}/courses`);
+if (config.listen !== "127.0.0.1" && !config.url) {
+  console.warn("warning: ANVIL_LISTEN is set but no url is: requests from other machines are refused. Set ANVIL_URL to the address you open, e.g. http://homelab:4300");
+}
 if (interrupted > 0) console.log(`Marked ${interrupted} interrupted run(s) from the last session as error.`);
 for (const [slug, { testerPath }] of config.courses) {
   if (!existsSync(testerPath)) console.warn(`warning: tester for course ${slug} not found at ${testerPath}`);

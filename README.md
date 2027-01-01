@@ -42,8 +42,9 @@ To http://127.0.0.1:4300/git/redis-python.git
 > responsible for following. anvil is a local, offline-friendly runner; the CodeCrafters platform offers much more
 > (hosted runs, community solutions, guidance), and if you enjoy the courses, please support them with a subscription.
 
-Everything listens on `127.0.0.1` only and there is no login. Pushed code runs as your user.
-Requests whose `Host` header is not `127.0.0.1:<port>` or `localhost:<port>` are refused (DNS rebinding), and the
+Everything listens on `127.0.0.1` only (unless you [run it in Docker](#run-it-in-docker)) and there is no login.
+Pushed code runs as your user.
+Requests whose `Host` header is not `127.0.0.1:<port>`, `localhost:<port>` or your `url` are refused (DNS rebinding), and the
 post-receive hook endpoint needs a token that the app writes into each repo's hook at startup.
 
 ## Requirements
@@ -92,6 +93,48 @@ git push local HEAD:main
 ```
 
 Your existing remotes (for example `origin`) are not touched.
+
+## Run it in Docker
+
+For an always-on anvil in a homelab. The image has the app and the toolchains for Rust, Go and Python (about 3 GB on
+disk, amd64 or arm64); pushed code compiles and runs in the container. In a clone of this repo on the Docker host:
+
+```sh
+mkdir -p data                                     # before the first start, so that you own it
+echo "ANVIL_URL=http://homelab:4300" > .env       # the address you will open
+docker compose up -d --build
+```
+
+Then open that address and start a course. Your other machines need only git.
+
+**There is no login.** Anyone who can reach the port can push code and run it in the container. It runs as a normal
+user with no privileges, no Docker socket and only `./data` from the host, but it can reach your network. Do not
+forward the port to the internet.
+
+`.env` settings (run `docker compose up -d` after a change):
+
+| Setting | Meaning |
+| --- | --- |
+| `ANVIL_URL` | Required. The address you open; anvil refuses any other host name and uses it in links and clone commands. |
+| `ANVIL_PORT` | The port on the host, default `4300`. `127.0.0.1:4300` keeps it off your LAN, for a proxy on the same host. |
+| `ANVIL_UID`, `ANVIL_GID` | The owner of `./data`, default `1000` (see `id -u` and `id -g`). To change it later, first run `docker compose down -v`, which drops the old user's caches (`./data` stays). |
+| `ANVIL_MEMORY` | The container's memory limit, default `4g`. |
+
+- **HTTPS:** the page's copy buttons and notifications need it on any machine but the Docker host. With Tailscale on
+  the host: `ANVIL_PORT=127.0.0.1:4300`, `tailscale serve --bg 4300`, and its `https://` address as `ANVIL_URL`. A
+  reverse proxy must pass the `Host` header on, not buffer responses (the output is streamed), and allow large uploads
+  and long requests.
+- **Data:** `./data` holds `anvil.yml`, the repos, the history and the courses. Back it up. The `home` volume holds only
+  the toolchains' caches.
+- **Moving an existing anvil:** stop it, put the contents of its data folder and its `anvil.yml` in `./data`, and in
+  that file set `dataDir: .` and remove `url` and `port`. Coming from macOS or another CPU type, also delete
+  `data/courses`, so that the right testers are downloaded. Then point your solution repos at the new address with
+  `git remote set-url`.
+- **Updating:** `git pull && docker compose up -d --build`. For newer course text and testers, delete
+  `data/courses/<slug>` and run `docker compose restart`.
+- **Another language:** add its toolchain to the `Dockerfile`, where the others are, and build again.
+- **Not included:** the `docker` course (needs root), and a model for [hints](#hints): add a command to the image and
+  set it in `data/anvil.yml`.
 
 ## Use anvil from your other devices
 

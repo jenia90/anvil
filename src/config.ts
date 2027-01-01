@@ -8,6 +8,8 @@ export type Config = {
   /** Absolute path of the config file. */
   path: string;
   port: number;
+  /** The address the server binds to: loopback, or every interface (ANVIL_LISTEN, for a container). */
+  listen: "127.0.0.1" | "0.0.0.0";
   /** Where anvil is reached besides 127.0.0.1 (e.g. a Tailscale address), as an origin; null when unset. */
   url: string | null;
   dataDir: string;
@@ -62,6 +64,13 @@ function parseUrl(raw: unknown): string | null {
   return url.origin;
 }
 
+/** ANVIL_LISTEN. Only addresses that include 127.0.0.1: the push hook calls the app there. */
+function parseListen(raw: string | undefined): Config["listen"] {
+  if (!raw) return "127.0.0.1";
+  if (raw === "127.0.0.1" || raw === "0.0.0.0") return raw;
+  throw new Error(`invalid ANVIL_LISTEN: ${JSON.stringify(raw)} (expected 127.0.0.1 or 0.0.0.0)`);
+}
+
 /** The base of every link anvil shows (clone and remote commands, run links): `url` when set, else the local address. */
 export function appUrl(config: Pick<Config, "url">, port: number): string {
   return config.url ?? `http://127.0.0.1:${port}`;
@@ -73,12 +82,13 @@ const noFetch: CourseFetcher = async (slug) => {
 
 /**
  * Courses listed under `courses:` are used from local paths. Any other course a repo names is asked of `fetchCourse`
- * (in the app: downloaded from GitHub).
+ * (in the app: downloaded from GitHub). `env` may set ANVIL_LISTEN, and ANVIL_URL, which wins over `url:`.
  */
 export async function loadConfig(
   configPath: string,
   fetchCourse: CourseFetcher = noFetch,
   which: (cmd: string) => string | null = Bun.which,
+  env: Record<string, string | undefined> = process.env,
 ): Promise<Config> {
   const dir = dirname(resolve(configPath));
   const raw = (load(readFileSync(configPath, "utf8")) ?? {}) as RawConfig;
@@ -107,7 +117,8 @@ export async function loadConfig(
   }
 
   return {
-    path: resolve(configPath), port: raw.port ?? 4300, url: parseUrl(raw.url), dataDir, courses, repos,
+    path: resolve(configPath), port: raw.port ?? 4300, listen: parseListen(env.ANVIL_LISTEN),
+    url: parseUrl(env.ANVIL_URL || raw.url), dataDir, courses, repos,
     hint: parseHint(raw.hint, which),
   };
 }
